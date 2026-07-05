@@ -1,0 +1,23 @@
+# One-click Render blueprint: web service + a persistent disk so the question
+# bank survives restarts and deploys. In the Render dashboard, set
+# PORTAL_PASSWORD (required on the public internet) and optionally
+# ANTHROPIC_API_KEY to enable AI question generation.
+services:
+  - type: web
+    name: drill-portal
+    runtime: node
+    plan: starter # persistent disks are not available on the free plan
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    disk:
+      name: drill-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATA_DIR
+        value: /var/data
+      - key: PORTAL_PASSWORD
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false

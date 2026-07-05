@@ -5,22 +5,46 @@ You keep a bank of questions (imported from PDFs, generated with AI, or written 
 hand), then run full-screen drills while teaching several students at once — with a
 per-question timer, answer reveal, a random student picker, and a live scoreboard.
 
-Everything runs locally on your machine. No accounts, no cloud storage — data lives
-in plain JSON files in the `data/` folder.
+Run it either **locally** (free, on your own computer) or **hosted on the web**
+(the TV just opens your URL — nothing needs to run at home). Data lives in plain
+JSON files either way.
 
-## Quick start
+## Option A — run locally (free)
 
 ```bash
 npm install
 npm start
 ```
 
-Then open **http://localhost:4600** — or, on the TV, open
-`http://<your-computer's-LAN-IP>:4600` in the TV's browser (both devices must be on
-the same network). Works in any modern browser; a wireless keyboard or the TV's
-touch screen both work for driving the drill.
+Then open **http://localhost:4600** on the computer. On the TV, open
+`http://<your-computer's-IP>:4600` in the TV's browser — both devices must be on
+the same Wi‑Fi/network. To find your computer's IP: `ipconfig` on Windows (look
+for "IPv4 Address") or `ip a` / System Settings → Wi‑Fi on Mac/Linux. Works in
+any modern browser; a wireless keyboard or the TV's touch screen both drive the
+drill fine.
 
 To use a different port: `PORT=8080 npm start`.
+
+## Option B — host it on the web (Render)
+
+The repo ships a `render.yaml` blueprint, so deployment is a few clicks:
+
+1. Create a free account at [render.com](https://render.com) and connect your
+   GitHub account.
+2. Click **New → Blueprint**, pick this repository, and apply.
+3. When prompted, set **`PORTAL_PASSWORD`** — required, this is what keeps
+   strangers out of your portal — and optionally **`ANTHROPIC_API_KEY`** for AI
+   generation.
+4. Render gives you a URL like `https://drill-portal.onrender.com`. Open that on
+   the TV (and anywhere else), sign in with your password, done.
+
+Notes:
+- The blueprint uses Render's **Starter plan (~$7/month)** because the question
+  bank needs a persistent disk — free tiers wipe uploaded data on every restart.
+- Any Docker-capable host (Railway, Fly.io, a VPS) also works via the included
+  `Dockerfile`; set `DATA_DIR` to a mounted volume and `PORTAL_PASSWORD`.
+- The password gate also works locally if you want it:
+  `PORTAL_PASSWORD=something npm start`.
 
 ## Enabling AI question generation (optional)
 
@@ -31,8 +55,9 @@ text) into ready-made questions using the Anthropic API:
 ANTHROPIC_API_KEY=sk-ant-... npm start
 ```
 
-Get a key at [console.anthropic.com](https://console.anthropic.com). Without a key,
-the rest of the portal works normally and the Generate tab shows setup instructions.
+(or set `ANTHROPIC_API_KEY` in your host's environment settings). Get a key at
+[console.anthropic.com](https://console.anthropic.com). Without a key, the rest of
+the portal works normally and the Generate tab shows setup instructions.
 
 ## What's inside
 
@@ -55,9 +80,10 @@ the rest of the portal works normally and the Generate tab shows setup instructi
 
 ## Data & backup
 
-All state is in `data/` next to the server: `questions.json`, `roster.json`,
-`sessions.json`. Copy that folder to back up or move machines. Delete
-`questions.json` to re-seed the sample questions on next start.
+All state is in `data/` next to the server (or in `DATA_DIR` when hosted):
+`questions.json`, `roster.json`, `sessions.json`. Copy that folder to back up or
+move machines. Delete `questions.json` to re-seed the sample questions on next
+start.
 
 ## Import format tips
 

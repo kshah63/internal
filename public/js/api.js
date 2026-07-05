@@ -14,6 +14,11 @@ async function request(url, options = {}) {
   } catch {
     /* non-JSON response */
   }
+  if (res.status === 401) {
+    // Session expired (e.g. hosted server restarted) — back to the login page.
+    location.href = '/login';
+    throw new Error('Signed out — redirecting to login');
+  }
   if (!res.ok) {
     throw new Error((body && body.error) || `Request failed (${res.status})`);
   }

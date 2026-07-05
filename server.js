@@ -2,6 +2,7 @@
 
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const express = require('express');
 const multer = require('multer');
 
@@ -13,7 +14,68 @@ const { aiEnabled, generateQuestions } = require('./lib/generate');
 const PORT = process.env.PORT || 4600;
 const app = express();
 
+app.set('trust proxy', 1); // correct client info behind hosted-platform proxies
 app.use(express.json({ limit: '4mb' }));
+app.use(express.urlencoded({ extended: false }));
+
+// ------------------------------------------------------------ password gate
+// Optional: set PORTAL_PASSWORD to require a sign-in before anything else.
+// Required when hosting on the public internet; usually skipped on a home LAN.
+// Sessions are a random token minted at boot — restarting signs everyone out.
+const PASSWORD = process.env.PORTAL_PASSWORD || '';
+const SESSION_COOKIE = 'drill_session';
+const sessionToken = PASSWORD ? crypto.randomBytes(24).toString('hex') : null;
+
+function isAuthed(req) {
+  if (!PASSWORD) return true;
+  const cookies = req.headers.cookie || '';
+  return cookies.split(';').some((c) => c.trim() === `${SESSION_COOKIE}=${sessionToken}`);
+}
+
+function passwordMatches(supplied) {
+  const a = Buffer.from(String(supplied || ''));
+  const b = Buffer.from(PASSWORD);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function loginPage(error) {
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Drill Portal — Sign in</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+background:#0b1020;color:#eef1f8;font-family:'Segoe UI',system-ui,sans-serif;font-size:20px}
+form{background:#161d33;border:1px solid #2a3457;border-radius:16px;padding:2.5rem;min-width:20rem;text-align:center}
+input{width:100%;box-sizing:border-box;font:inherit;padding:0.8rem;border-radius:12px;border:1px solid #2a3457;
+background:#1e2745;color:#eef1f8;margin:1rem 0}
+button{font:inherit;font-weight:700;width:100%;padding:0.8rem;border-radius:12px;border:none;background:#4f8cff;color:#fff;cursor:pointer}
+.err{color:#ff5d6c;font-size:0.85em;margin-top:0.8rem}</style></head><body>
+<form method="POST" action="/login"><div style="font-size:1.4em;font-weight:800">🎯 Drill Portal</div>
+<input type="password" name="password" placeholder="Password" autofocus autocomplete="current-password" />
+<button type="submit">Sign in</button>${error ? `<div class="err">${error}</div>` : ''}</form></body></html>`;
+}
+
+app.get('/login', (req, res) => {
+  if (isAuthed(req)) return res.redirect('/');
+  res.type('html').send(loginPage(''));
+});
+
+app.post('/login', (req, res) => {
+  if (!PASSWORD) return res.redirect('/');
+  if (!passwordMatches(req.body && req.body.password)) {
+    return res.status(401).type('html').send(loginPage('Wrong password — try again.'));
+  }
+  res.setHeader(
+    'Set-Cookie',
+    `${SESSION_COOKIE}=${sessionToken}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${60 * 60 * 24 * 60}`
+  );
+  res.redirect('/');
+});
+
+app.use((req, res, next) => {
+  if (isAuthed(req) || req.path === '/api/health') return next();
+  if (req.path.startsWith('/api/')) return res.status(401).json({ error: 'Not signed in' });
+  res.redirect('/login');
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 const upload = multer({
@@ -225,7 +287,6 @@ app.put('/api/roster', (req, res) => {
   if (!Array.isArray(incoming)) {
     return res.status(400).json({ error: 'Body must be { students: [...] }' });
   }
-  const crypto = require('crypto');
   const students = [];
   const seen = new Set();
   for (const s of incoming.slice(0, 60)) {
@@ -250,7 +311,6 @@ app.get('/api/sessions', (req, res) => {
 
 app.post('/api/sessions', (req, res) => {
   const b = req.body || {};
-  const crypto = require('crypto');
   const session = {
     id: crypto.randomUUID(),
     date: new Date().toISOString(),

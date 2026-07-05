@@ -29,6 +29,7 @@ export function mountReview(container, candidates, opts = {}) {
       const opts2 = item.options.map((o) => o.trim()).filter(Boolean);
       return (
         opts2.length >= 2 &&
+        opts2.length <= 8 &&
         item.answerIndex != null &&
         item.answerIndex < item.options.length &&
         item.options[item.answerIndex] &&
@@ -37,6 +38,21 @@ export function mountReview(container, candidates, opts = {}) {
     }
     if (item.type === 'truefalse') return item.answerIndex === 0 || item.answerIndex === 1;
     return item.answer.trim() !== '';
+  }
+
+  // Recompute the save gate and counters in place (without a full re-render,
+  // which would steal focus from the field being typed in).
+  function refreshValidity() {
+    const included = items.filter((i) => i.include);
+    const invalid = included.filter((i) => !itemValid(i)).length;
+    const save = container.querySelector('#rv-save');
+    if (save) save.disabled = !included.length || invalid > 0;
+    const counter = container.querySelector('#rv-count');
+    if (counter) {
+      counter.innerHTML = `${included.length} of ${items.length} selected${
+        invalid ? ` — <span class="needs-answer">${invalid} still need a correct answer</span>` : ''
+      }`;
+    }
   }
 
   function render() {
@@ -64,8 +80,9 @@ export function mountReview(container, candidates, opts = {}) {
             </select>
           </label>
           <div class="field" style="display:flex;align-items:flex-end">
-            <div class="muted">${included.length} of ${items.length} selected
-            ${invalidCount ? ` — <span class="needs-answer">${invalidCount} still need a correct answer</span>` : ''}</div>
+            <div class="muted" id="rv-count">${included.length} of ${items.length} selected${
+              invalidCount ? ` — <span class="needs-answer">${invalidCount} still need a correct answer</span>` : ''
+            }</div>
           </div>
         </div>
       </div>
@@ -116,6 +133,7 @@ export function mountReview(container, candidates, opts = {}) {
         <div class="row" style="margin-top:0.6rem">
           ${item.options.length < 8 ? '<button class="btn btn-ghost small" data-add-opt>+ Add option</button>' : ''}
           ${item.answerIndex == null ? '<span class="needs-answer">Select the correct option</span>' : ''}
+          ${item.options.filter((o) => o.trim()).length > 8 ? '<span class="needs-answer">Too many options — remove some (max 8)</span>' : ''}
         </div>`;
     } else if (item.type === 'truefalse') {
       body = `
@@ -180,8 +198,15 @@ export function mountReview(container, candidates, opts = {}) {
     node.querySelector('[data-topic]').addEventListener('change', (e) => {
       item.topic = e.target.value;
     });
+    // Text edits refresh validity in place; a full render() here would steal
+    // focus mid-typing (and, on blur-triggered events, eat the next click).
+    const liveRefresh = () => {
+      node.classList.toggle('invalid', item.include && !itemValid(item));
+      refreshValidity();
+    };
     node.querySelector('[data-question]').addEventListener('input', (e) => {
       item.question = e.target.value;
+      liveRefresh();
     });
     const explanationInput = node.querySelector('[data-explanation]');
     explanationInput.addEventListener('change', (e) => {
@@ -189,14 +214,15 @@ export function mountReview(container, candidates, opts = {}) {
     });
     const answerInput = node.querySelector('[data-answer]');
     if (answerInput) {
-      answerInput.addEventListener('change', (e) => {
+      answerInput.addEventListener('input', (e) => {
         item.answer = e.target.value;
-        render();
+        liveRefresh();
       });
     }
     node.querySelectorAll('[data-opt]').forEach((input) => {
       input.addEventListener('input', (e) => {
         item.options[Number(input.dataset.opt)] = e.target.value;
+        liveRefresh();
       });
     });
     node.querySelectorAll(`input[name="ans-${idx}"]`).forEach((radio) => {
@@ -226,6 +252,13 @@ export function mountReview(container, candidates, opts = {}) {
   }
 
   async function save() {
+    // Re-check validity at save time: live edits may have invalidated items
+    // without a full re-render.
+    if (items.some((i) => i.include && !itemValid(i))) {
+      toast('Some selected questions still need fixing', 'error');
+      render();
+      return;
+    }
     const btn = container.querySelector('#rv-save');
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner"></span> Saving…';
@@ -261,10 +294,18 @@ export function mountReview(container, candidates, opts = {}) {
           `Saved ${result.saved.length}, but ${result.errors.length} failed: ${result.errors[0].error}`,
           'error'
         );
+        // Keep the failed items on screen for fixing (error indexes refer to
+        // the included-items payload order); drop the ones that saved.
+        const included = items.filter((i) => i.include);
+        const failed = new Set(result.errors.map((e) => included[e.index]).filter(Boolean));
+        for (let i = items.length - 1; i >= 0; i--) {
+          if (items[i].include && !failed.has(items[i])) items.splice(i, 1);
+        }
+        render();
       } else {
-        toast(`Saved ${result.saved.length} questions to the bank`, 'success');
+        toast(`Saved ${result.saved.length} question${result.saved.length === 1 ? '' : 's'} to the bank`, 'success');
+        if (opts.onSaved) opts.onSaved(result);
       }
-      if (opts.onSaved) opts.onSaved(result);
     } catch (err) {
       toast(err.message, 'error');
       render();

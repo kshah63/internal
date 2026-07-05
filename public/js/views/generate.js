@@ -118,7 +118,9 @@ export async function renderGenerate(view) {
     }
     const subject = view.querySelector('#gen-subject').value.trim();
     const topic = view.querySelector('#gen-topic').value.trim();
-    const source = srcArea.value.trim();
+    // Cap well under the server's JSON body limit; the server truncates to its
+    // own max and reports it, so oversized pastes degrade gracefully.
+    const source = srcArea.value.trim().slice(0, 200000);
     if (!subject && !topic && !source) {
       toast('Give the AI something to work with — a subject, topic, or source material', 'error');
       return;
@@ -141,6 +143,14 @@ export async function renderGenerate(view) {
         source,
         instructions: view.querySelector('#gen-instructions').value.trim(),
       });
+      if (!status.isConnected) {
+        // Teacher navigated away during the long generation.
+        toast(
+          `AI generated ${result.candidates.length} questions, but you left the Generate page — go back and generate again.`,
+          'error'
+        );
+        return;
+      }
       status.innerHTML = `<div class="card"><b>Generated ${result.candidates.length} questions.</b>
         ${result.truncated ? '<div class="muted">Note: the source material was very long and was truncated.</div>' : ''}
         <div class="muted">Review below, then save the ones you like.</div></div>`;
@@ -152,7 +162,7 @@ export async function renderGenerate(view) {
         },
       });
     } catch (err) {
-      status.innerHTML = '';
+      if (status.isConnected) status.innerHTML = '';
       toast(err.message, 'error');
     } finally {
       btn.disabled = false;

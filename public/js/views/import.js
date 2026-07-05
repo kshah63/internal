@@ -84,6 +84,10 @@ Answer: True"></textarea>
     if (fileInput.files[0]) handleFile(fileInput.files[0]);
   });
 
+  // Captured once so the async handlers can detect that the teacher navigated
+  // away while a parse was in flight (the router detaches this view's DOM).
+  const statusEl = view.querySelector('#import-status');
+
   view.querySelector('#extract-btn').addEventListener('click', async () => {
     const text = view.querySelector('#paste-text').value;
     if (!text.trim()) {
@@ -93,8 +97,10 @@ Answer: True"></textarea>
     setStatus('<span class="spinner"></span> Extracting…');
     try {
       const result = await api.importText(text);
+      if (!statusEl.isConnected) return; // view was torn down mid-request
       showResult(result, view);
     } catch (err) {
+      if (!statusEl.isConnected) return;
       setStatus('');
       toast(err.message, 'error');
     }
@@ -108,15 +114,20 @@ Answer: True"></textarea>
     setStatus(`<span class="spinner"></span> Reading <b>${esc(file.name)}</b>…`);
     try {
       const result = await api.importPdf(file);
+      if (!statusEl.isConnected) {
+        toast('PDF finished importing, but you left the page — open Import again to redo it.', 'error');
+        return;
+      }
       showResult(result, view, file.name);
     } catch (err) {
+      if (!statusEl.isConnected) return;
       setStatus('');
       toast(err.message, 'error');
     }
   }
 
   function setStatus(html) {
-    view.querySelector('#import-status').innerHTML = html ? `<div class="card">${html}</div>` : '';
+    statusEl.innerHTML = html ? `<div class="card">${html}</div>` : '';
   }
 
   function showResult(result, viewEl, fileName) {
@@ -143,7 +154,7 @@ Answer: True"></textarea>
         <div class="row">${aiButton}</div>
       `);
       mountReview(holder, candidates, {
-        source: 'pdf',
+        source: fileName ? 'pdf' : 'text',
         defaults: {},
         onSaved: () => {
           location.hash = '#/bank';

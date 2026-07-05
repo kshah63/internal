@@ -63,7 +63,8 @@ app.get('/api/questions', (req, res) => {
   const { subject, topic, difficulty, q } = req.query;
   if (subject) bank = bank.filter((x) => x.subject === subject);
   if (topic) {
-    const topics = String(topic).split('|').filter(Boolean);
+    // Repeated ?topic= params arrive as an array; a single one as a string.
+    const topics = (Array.isArray(topic) ? topic : [topic]).map(String).filter(Boolean);
     if (topics.length) bank = bank.filter((x) => topics.includes(x.topic));
   }
   if (difficulty) bank = bank.filter((x) => x.difficulty === difficulty);
@@ -104,7 +105,12 @@ app.post('/api/questions', (req, res) => {
     }
   });
   if (saved.length) saveBank(bank);
-  res.status(errors.length && !saved.length ? 400 : 200).json({ saved, errors });
+  const allFailed = errors.length > 0 && saved.length === 0;
+  // Include a top-level `error` when everything failed so the client's
+  // generic error handler surfaces the first concrete message.
+  res
+    .status(allFailed ? 400 : 200)
+    .json(allFailed ? { saved, errors, error: errors[0].error } : { saved, errors });
 });
 
 app.put('/api/questions/:id', (req, res) => {
@@ -135,9 +141,11 @@ app.delete('/api/questions/:id', (req, res) => {
 // Subjects/topics summary for filters and dropdowns.
 app.get('/api/meta', (req, res) => {
   const bank = loadBank();
-  const subjects = {};
+  // Null-prototype objects so subject/topic names like "constructor" or
+  // "__proto__" can't collide with inherited Object.prototype members.
+  const subjects = Object.create(null);
   for (const item of bank) {
-    if (!subjects[item.subject]) subjects[item.subject] = {};
+    if (!subjects[item.subject]) subjects[item.subject] = Object.create(null);
     subjects[item.subject][item.topic] = (subjects[item.subject][item.topic] || 0) + 1;
   }
   res.json({ subjects, total: bank.length });
@@ -195,6 +203,7 @@ app.post('/api/generate', async (req, res) => {
     res.json({ candidates: questions, truncated });
   } catch (err) {
     console.error('Generation failed:', err);
+    if (err.expose) return res.status(422).json({ error: err.message });
     const status = err.status === 401 ? 502 : err.status === 429 ? 429 : 502;
     const msg =
       err.status === 401
@@ -220,6 +229,7 @@ app.put('/api/roster', (req, res) => {
   const students = [];
   const seen = new Set();
   for (const s of incoming.slice(0, 60)) {
+    if (!s || typeof s !== 'object') continue;
     const name = typeof s.name === 'string' ? s.name.trim().slice(0, 60) : '';
     if (!name) continue;
     const key = name.toLowerCase();
@@ -267,6 +277,23 @@ app.use((req, res, next) => {
     return res.sendFile(path.join(__dirname, 'public', 'index.html'));
   }
   next();
+});
+
+// JSON error responses for body-parser failures and storage errors, so the
+// frontend can always show a useful message instead of "Request failed (NNN)".
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  if (err.type === 'entity.too.large') {
+    return res
+      .status(413)
+      .json({ error: 'That request is too large. Shorten the pasted material and try again.' });
+  }
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Invalid request body' });
+  }
+  console.error(err);
+  res.status(500).json({ error: err.message || 'Server error' });
 });
 
 seedIfEmpty();

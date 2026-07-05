@@ -37,6 +37,8 @@ export function renderPlayer(view) {
   let timeLeft = 0;
   let audioCtx = null;
   let sessionSaved = false;
+  let onEndScreen = false;
+  let pickerCycle = null;
 
   // ------------------------------------------------------------- helpers
   function beep() {
@@ -162,8 +164,17 @@ export function renderPlayer(view) {
       .join('')}</div>`;
   }
 
+  function closePicker() {
+    if (pickerCycle) {
+      clearInterval(pickerCycle);
+      pickerCycle = null;
+    }
+    document.querySelectorAll('.picker-overlay').forEach((n) => n.remove());
+  }
+
   function renderQuestion() {
     stopTimer();
+    onEndScreen = false;
     const q = questions[index];
     const isRevealed = revealed[index];
     const diff = q.difficulty || 'medium';
@@ -219,6 +230,7 @@ export function renderPlayer(view) {
         const m = marks[index];
         if (m.get(sid) === markValue) m.delete(sid);
         else m.set(sid, markValue);
+        sessionSaved = false; // scores changed since the last save
         renderQuestion();
       });
     });
@@ -255,6 +267,7 @@ export function renderPlayer(view) {
 
   // ------------------------------------------------------- student picker
   function pickStudent() {
+    closePicker(); // repeated presses must not stack overlays/intervals
     const students = roster.students;
     if (!students.length) return;
 
@@ -278,10 +291,11 @@ export function renderPlayer(view) {
 
     let ticks = 0;
     const maxTicks = 16;
-    const cycle = setInterval(() => {
+    pickerCycle = setInterval(() => {
       ticks += 1;
       if (ticks >= maxTicks) {
-        clearInterval(cycle);
+        clearInterval(pickerCycle);
+        pickerCycle = null;
         nameEl.textContent = chosen.name;
         nameEl.classList.add('final');
         beep();
@@ -290,15 +304,13 @@ export function renderPlayer(view) {
       }
     }, 90);
 
-    overlay.addEventListener('click', () => {
-      clearInterval(cycle);
-      overlay.remove();
-    });
+    overlay.addEventListener('click', closePicker);
   }
 
   // ------------------------------------------------------------ end screen
   function renderEnd(finished) {
     stopTimer();
+    onEndScreen = true;
     const rows = leaderboard();
     const answered = revealed.filter(Boolean).length;
     const anyScores = rows.some((t) => t.correct || t.wrong);
@@ -366,6 +378,12 @@ export function renderPlayer(view) {
   // -------------------------------------------------------------- keyboard
   function keyHandler(e) {
     if (e.target.matches('input, textarea, select')) return;
+    if (onEndScreen) {
+      // Navigation/reveal/picker shortcuts are inert on the end screen so a
+      // stray key press can't silently mutate the drill or hide Resume.
+      if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+      return;
+    }
     switch (e.key) {
       case ' ':
       case 'Enter':
@@ -388,6 +406,9 @@ export function renderPlayer(view) {
         toggleFullscreen();
         break;
       case 'Escape':
+        // Escape is also the browser's exit-fullscreen key: when fullscreen is
+        // active, let it just do that instead of interrupting the drill.
+        if (document.fullscreenElement) break;
         renderEnd(false);
         break;
     }
@@ -407,8 +428,8 @@ export function renderPlayer(view) {
   return () => {
     document.removeEventListener('keydown', keyHandler);
     stopTimer();
+    closePicker();
     activeDrill = null;
-    document.querySelectorAll('.picker-overlay').forEach((n) => n.remove());
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   };
 }

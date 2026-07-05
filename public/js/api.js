@@ -31,7 +31,12 @@ export const api = {
   meta: () => request('/api/meta'),
   questions: (filters = {}) => {
     const params = new URLSearchParams();
-    for (const [k, v] of Object.entries(filters)) if (v) params.set(k, v);
+    for (const [k, v] of Object.entries(filters)) {
+      // Arrays become repeated params (?topic=a&topic=b) so values containing
+      // any character — including '|' — filter correctly.
+      if (Array.isArray(v)) v.forEach((x) => x && params.append(k, x));
+      else if (v) params.set(k, v);
+    }
     const qs = params.toString();
     return request(`/api/questions${qs ? `?${qs}` : ''}`);
   },

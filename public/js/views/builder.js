@@ -165,11 +165,27 @@ export async function renderBuilder(view, params) {
 
   view.querySelector('#b-type').addEventListener('change', (e) => {
     state.type = e.target.value;
-    if (state.type === 'truefalse') state.answerIndex = null;
+    // Any type change invalidates the previous answer selection — otherwise a
+    // leftover True/False index silently pre-marks option A or B as correct.
+    state.answerIndex = null;
     renderAnswers();
   });
 
   view.querySelector('#b-save').addEventListener('click', async () => {
+    // Client-side answer checks so the teacher gets an immediate, specific
+    // message instead of a server validation round-trip.
+    if (state.type === 'truefalse' && state.answerIndex !== 0 && state.answerIndex !== 1) {
+      toast('Select True or False as the answer', 'error');
+      return;
+    }
+    if (state.type === 'mcq' && remappedAnswerIndex() === undefined) {
+      toast('Tick the correct option', 'error');
+      return;
+    }
+    if (state.type === 'short' && !state.answer.trim()) {
+      toast('Enter the answer', 'error');
+      return;
+    }
     const payload = {
       type: state.type,
       question: view.querySelector('#b-question').value,

@@ -3,12 +3,12 @@ import { esc, toast, shuffle, answerSummary, DIFF_LABEL, TYPE_LABEL } from '../u
 import { startDrill } from './player.js';
 
 export async function renderBank(view) {
-  const meta = await api.meta();
+  let meta = await api.meta();
   const subjects = Object.keys(meta.subjects).sort();
 
   view.innerHTML = `
     <h1>Question bank</h1>
-    <p class="subtitle">${meta.total} question${meta.total === 1 ? '' : 's'} saved. Filter, edit, or start a drill straight from a filtered set.</p>
+    <p class="subtitle"><span id="bank-count">${meta.total} question${meta.total === 1 ? '' : 's'} saved.</span> Filter, edit, or start a drill straight from a filtered set.</p>
 
     <div class="card">
       <div class="row">
@@ -46,6 +46,25 @@ export async function renderBank(view) {
     fTopic.innerHTML =
       '<option value="">All topics</option>' +
       topics.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+  }
+
+  // Re-sync the header count and filter dropdowns after the bank changes
+  // (e.g. a delete emptied a topic), preserving the current selection.
+  async function refreshMeta() {
+    meta = await api.meta();
+    const countEl = view.querySelector('#bank-count');
+    if (countEl) countEl.textContent = `${meta.total} question${meta.total === 1 ? '' : 's'} saved.`;
+    const prevSubject = fSubject.value;
+    fSubject.innerHTML =
+      '<option value="">All subjects</option>' +
+      Object.keys(meta.subjects)
+        .sort()
+        .map((s) => `<option value="${esc(s)}">${esc(s)}</option>`)
+        .join('');
+    fSubject.value = meta.subjects[prevSubject] ? prevSubject : '';
+    const prevTopic = fTopic.value;
+    refreshTopics();
+    fTopic.value = [...fTopic.options].some((o) => o.value === prevTopic) ? prevTopic : '';
   }
 
   async function refresh() {
@@ -103,6 +122,7 @@ export async function renderBank(view) {
         try {
           await api.deleteQuestion(id);
           toast('Question deleted', 'success');
+          await refreshMeta();
           refresh();
         } catch (err) {
           toast(err.message, 'error');

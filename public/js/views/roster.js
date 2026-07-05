@@ -56,8 +56,10 @@ export async function renderClass(view) {
       const saved = await api.saveRoster(next);
       students = saved.students;
       renderStudents();
+      return true;
     } catch (err) {
       toast(err.message, 'error');
+      return false;
     }
   }
 
@@ -68,9 +70,14 @@ export async function renderClass(view) {
       toast('That name is already in the roster', 'error');
       return;
     }
-    input.value = '';
+    if (students.length >= 60) {
+      toast('Roster is limited to 60 students', 'error');
+      return;
+    }
+    // Only clear the input once the save succeeded, so a failed save doesn't
+    // eat the typed name.
+    if (await persist([...students, { name }])) input.value = '';
     input.focus();
-    await persist([...students, { name }]);
   }
 
   view.querySelector('#add-student').addEventListener('click', addStudent);

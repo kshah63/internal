@@ -116,7 +116,7 @@ export async function renderHome(view) {
     const filters = {
       subject: subjectSel.value,
       difficulty: diffSel.value,
-      topic: [...selectedTopics].join('|'),
+      topic: [...selectedTopics],
     };
     const { questions } = await api.questions(filters);
     return questions;

@@ -1,0 +1,87 @@
+[
+  {
+    "type": "mcq",
+    "question": "What is 3/4 + 1/8?",
+    "options": ["7/8", "4/12", "1/2", "5/8"],
+    "answerIndex": 0,
+    "explanation": "Convert 3/4 to 6/8, then 6/8 + 1/8 = 7/8.",
+    "subject": "Math",
+    "topic": "Fractions",
+    "difficulty": "easy",
+    "source": "seed"
+  },
+  {
+    "type": "mcq",
+    "question": "A shirt costs $40 and is discounted by 25%. What is the sale price?",
+    "options": ["$25", "$30", "$32", "$35"],
+    "answerIndex": 1,
+    "explanation": "25% of 40 is 10, so the sale price is 40 - 10 = $30.",
+    "subject": "Math",
+    "topic": "Percentages",
+    "difficulty": "medium",
+    "source": "seed"
+  },
+  {
+    "type": "short",
+    "question": "Solve for x: 2x + 6 = 20",
+    "answer": "x = 7",
+    "explanation": "Subtract 6 from both sides to get 2x = 14, then divide by 2.",
+    "subject": "Math",
+    "topic": "Algebra",
+    "difficulty": "easy",
+    "source": "seed"
+  },
+  {
+    "type": "mcq",
+    "question": "Which planet is known as the Red Planet?",
+    "options": ["Venus", "Jupiter", "Mars", "Saturn"],
+    "answerIndex": 2,
+    "explanation": "Mars appears red because of iron oxide (rust) on its surface.",
+    "subject": "Science",
+    "topic": "Space",
+    "difficulty": "easy",
+    "source": "seed"
+  },
+  {
+    "type": "truefalse",
+    "question": "True or false: Sound travels faster in water than in air.",
+    "answerIndex": 0,
+    "explanation": "Sound travels roughly four times faster in water than in air.",
+    "subject": "Science",
+    "topic": "Physics",
+    "difficulty": "medium",
+    "source": "seed"
+  },
+  {
+    "type": "mcq",
+    "question": "What is the powerhouse of the cell?",
+    "options": ["Nucleus", "Ribosome", "Chloroplast", "Mitochondria"],
+    "answerIndex": 3,
+    "explanation": "Mitochondria produce ATP, the cell's main energy currency.",
+    "subject": "Science",
+    "topic": "Biology",
+    "difficulty": "easy",
+    "source": "seed"
+  },
+  {
+    "type": "short",
+    "question": "What gas do plants absorb from the air during photosynthesis?",
+    "answer": "Carbon dioxide (CO2)",
+    "explanation": "Plants take in CO2 and release oxygen during photosynthesis.",
+    "subject": "Science",
+    "topic": "Biology",
+    "difficulty": "easy",
+    "source": "seed"
+  },
+  {
+    "type": "mcq",
+    "question": "Which word is a synonym of \"reluctant\"?",
+    "options": ["Eager", "Hesitant", "Confident", "Careless"],
+    "answerIndex": 1,
+    "explanation": "Reluctant means unwilling or hesitant to do something.",
+    "subject": "English",
+    "topic": "Vocabulary",
+    "difficulty": "medium",
+    "source": "seed"
+  }
+]
